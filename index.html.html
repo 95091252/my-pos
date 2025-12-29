@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>零售戰略核心 POS 系統 - 支付升級版</title>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --success: #2ec4b6;
+            --danger: #e71d36;
+            --warning: #ff9f1c;
+            --dark: #011627;
+            --light: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Microsoft JhengHei, sans-serif;
+            background-color: #e9ecef;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* 卡片與版面 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            height: 85vh;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .pos-header {
+            background: var(--primary);
+        }
+
+        .admin-header {
+            background: var(--dark);
+        }
+
+        .card-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+
+        /* 商品清單 */
+        .product-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .product-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 10px;
+            transition: 0.3s;
+        }
+
+        .product-card:hover {
+            border-color: var(--primary);
+            background: #f0f3ff;
+        }
+
+        .price {
+            color: var(--primary);
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin: 5px 0;
+        }
+
+        /* 支付彈窗 (Modal) */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 400px;
+            text-align: center;
+        }
+
+        .pay-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .pay-btn {
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .pay-btn:hover {
+            border-color: var(--primary);
+            background: #f0f3ff;
+        }
+
+        /* 按鈕與標籤 */
+        .btn-main {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 20px;
+            background: #eee;
+        }
+
+        .stat-box {
+            background: var(--light);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .alert-item {
+            background: #fff5f5;
+            border: 1px solid #feb2b2;
+            color: #c53030;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="card">
+            <div class="card-header pos-header">🛒 前台結帳 (POS)</div>
+            <div class="card-body">
+                <div id="product-list" class="product-grid"></div>
+                <h3 style="margin-top:30px;">最新交易紀錄</h3>
+                <div id="log" style="font-size: 0.9rem; border-top: 1px solid #eee; padding-top:10px;"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header admin-header">📊 後台管理 (Admin)</div>
+            <div class="card-body">
+                <div class="stat-box">
+                    <small>總銷售額</small><br>
+                    <strong id="total-revenue" style="font-size: 1.5rem;">$0</strong>
+                </div>
+                <h3 style="color: var(--danger);">🚨 智能庫存預警</h3>
+                <div id="inventory-alerts"></div>
+                <h3>分店業績分析</h3>
+                <div id="store-stats"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="payModal" class="modal">
+        <div class="modal-content">
+            <h2>請選擇支付方式</h2>
+            <p id="pay-target-name" style="font-weight: bold; color: var(--primary);"></p>
+            <div class="pay-options">
+                <div class="pay-btn" onclick="confirmPayment('LINE Pay')">🟢 LINE Pay</div>
+                <div class="pay-btn" onclick="confirmPayment('Apple Pay')">🍎 Apple Pay</div>
+                <div class="pay-btn" onclick="confirmPayment('街口支付')">🟠 街口支付</div>
+                <div class="pay-btn" onclick="confirmPayment('信用卡')">💳 信用卡</div>
+            </div>
+            <button onclick="closeModal()"
+                style="margin-top: 20px; background: none; border: none; color: #999; cursor: pointer;">取消</button>
+        </div>
+    </div>
+
+    <script>
+        const inventory = [
+            { id: 'P1', name: '拿鐵咖啡', stock: 120, min: 15, price: 110, store: '台北店' },
+            { id: 'P2', name: '草莓大福', stock: 100, min: 10, price: 65, store: '台北店' },
+            { id: 'P3', name: '肉桂捲', stock: 300, min: 15, price: 95, store: '台中店' }
+        ];
+
+        let currentItem = null;
+        let salesData = { total: 0, stores: {} };
+
+        // 1. 顯示商品
+        function render() {
+            const list = document.getElementById('product-list');
+            list.innerHTML = inventory.map(item => `
+            <div class="product-card">
+                <span class="badge">${item.store}</span>
+                <div style="font-weight:bold; margin:10px 0;">${item.name}</div>
+                <div class="price">$${item.price}</div>
+                <div style="font-size:0.8rem; color:${item.stock < item.min ? 'red' : '#666'}">庫存: ${item.stock}</div>
+                <button class="btn-main" onclick="openPayModal('${item.id}')">選擇支付</button>
+            </div>
+        `).join('');
+            updateAdmin();
+        }
+
+        // 2. 打開支付選單
+        function openPayModal(id) {
+            currentItem = inventory.find(i => i.id === id);
+            if (currentItem.stock <= 0) {
+                alert("商品補貨中，無法購買！");
+                return;
+            }
+            document.getElementById('pay-target-name').innerText = `${currentItem.name} - $${currentItem.price}`;
+            document.getElementById('payModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('payModal').style.display = 'none';
+        }
+
+        // 3. 確認支付並結帳
+        function confirmPayment(method) {
+            currentItem.stock--;
+            salesData.total += currentItem.price;
+            salesData.stores[currentItem.store] = (salesData.stores[currentItem.store] || 0) + currentItem.price;
+
+            // 紀錄日誌
+            const log = document.getElementById('log');
+            const time = new Date().toLocaleTimeString();
+            log.innerHTML = `<div style="padding:5px 0; border-bottom:1px dashed #eee;">
+            [${time}] ${currentItem.name} - <b>${method}</b> <span style="color:var(--success); float:right;">+$${currentItem.price}</span>
+        </div>` + log.innerHTML;
+
+            closeModal();
+            render();
+        }
+
+        // 4. 更新後台
+        function updateAdmin() {
+            document.getElementById('total-revenue').innerText = `$${salesData.total}`;
+
+            // 庫存警示
+            const alerts = inventory.filter(i => i.stock < i.min);
+            document.getElementById('inventory-alerts').innerHTML = alerts.map(i => `
+            <div class="alert-item">⚠️ ${i.store} ${i.name} 庫存低於 ${i.min}！</div>
+        `).join('') || '<div style="color:var(--success);">庫存狀況良好</div>';
+
+            // 店鋪統計
+            document.getElementById('store-stats').innerHTML = Object.entries(salesData.stores).map(([name, val]) => `
+            <div class="stat-box" style="border-left-color: #333;">${name}: <b>$${val}</b></div>
+        `).join('') || '等待交易資料...';
+        }
+
+        render();
+    </script>
+</body>
+
+</html>
